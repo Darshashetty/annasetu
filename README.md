@@ -24,6 +24,7 @@
 - [About the Project](#-about-the-project)
 - [Key Features](#-key-features)
 - [How AhaarBonton Works](#️-how-aharbonton-works)
+- [NGO Matching](#ngo-matching-and-recommendation-score)
 - [Project Structure](#️-project-structure)
 - [Tech Stack](#️-tech-stack)
 - [Getting Started](#-getting-started)
@@ -45,19 +46,18 @@ This platform provides a structured, community-driven solution to that contradic
 ## ✨ Key Features
 
 - 🥘 **Food Donation Listings** – Donors post surplus food with title, quantity, category, image, and GPS-based pickup location
-- 🏢 **Priority-Sorted NGO Dashboard** – NGOs browse available food sorted by expiry urgency, with category filters and live countdowns
+- 🏢 **Explainable NGO Matching** – NGOs get suitable donations ranked by expiry urgency, match score, distance, capacity, and collection feasibility
 - 🚴 **Volunteer Delivery System** – Volunteers accept open delivery jobs and manage pickups/drop-offs from their dashboard
-- 👤 **Flexible Authentication** – Register and log in using either **Email or Phone Number**, with full **Forgot Password** support
-- 🔐 **Dual OTP Delivery Verification** – Two separate OTPs (Pickup OTP from Donor, Delivery OTP from NGO) ensure food is verifiably picked up *and* delivered — not just claimed
+- 👤 **Verified Authentication** – New accounts verify email before login; existing accounts stay active; password reset is available for verified accounts
+- 🔐 **Dual OTP Delivery Verification** – Pickup and delivery OTPs expire from their workflow event and can be used once. Local email is held in memory; no SMS provider is configured
 - 📍 **GPS Auto-Location** – One-tap location detection auto-fills addresses using the browser's GPS and OpenStreetMap Nominatim
-- 🗺️ **Interactive Food Map & Heatmap** – View all available donations on a live map, or see donation density by area (Leaflet.js + OpenStreetMap)
+- 🗺️ **Interactive Food Map** – View available donations using approximate pickup areas (Leaflet.js + OpenStreetMap); exact pickup details remain restricted by workflow state
 - ⭐ **Trust Score System** – Both Donors and Volunteers build a 0–100 trust score based on successful, on-time deliveries
 - 🏆 **Community Leaderboard** – Dual-view leaderboard ranking top Donors & Volunteers by **Activity** (donations/deliveries) or by **Trust Score**
-- 💬 **Ratings & Reviews** – NGOs rate Donors & Volunteers, Donors rate Volunteers — visible on public profiles
-- 🚩 **Report System** – Users can report inappropriate food posts or fraudulent accounts for Admin review
-- 📊 **Transparency Dashboard** – A public-facing impact page with real-time statistics on food saved, deliveries completed, and communities served
-- 🖼️ **Image Uploads** – Food listings and user profiles support photo uploads via Pillow
-- 📶 **Basic Offline Support (PWA)** – Service Worker caches key pages for smoother reloads on unstable connections
+- 📊 **Transparency Dashboard** – A public-facing page with platform counts, delivered-post totals, and recent delivery activity
+- ⚖️ **Recorded-Weight Estimates** – Optional recorded kilograms and estimated meals at 0.4 kg per meal; unknown historical weights are excluded and never inferred
+- 🖼️ **Image Uploads** – Food and profile photos are validated images capped at 5 MB
+- 📶 **Basic Offline Support (PWA)** – Service Worker caches eligible public static assets; personalized pages are not cached
 - 🛠️ **Custom Admin Panel** – A dedicated dashboard for monitoring users, food posts, and platform-wide statistics
 
 <img src="https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png" width="100%"/>
@@ -71,7 +71,8 @@ AhaarBonton follows a simple, transparent, and verified flow from food surplus t
 ### 👤 Step 1  –  Donor Posts Food
 
 A donor (restaurant, household, or event organizer) logs in and creates a food post with:
-- Food title, description, and quantity
+- Food title, description, and quantity (a separate count)
+- Optional recorded weight in kilograms, entered only when it has been measured
 - Category (Cooked / Raw / Packaged / Bakery)
 - Pickup location (auto-filled via GPS)
 - Expiry date and time
@@ -93,16 +94,18 @@ The donor reviews incoming requests and approves or rejects them.
 On **approval**, the system automatically:
 - Marks the food post as **Claimed**
 - Creates a **Delivery record**
-- Generates **two unique 6-digit OTPs**:
-  - `Pickup OTP` → visible to the Donor (given to Volunteer at pickup)
-  - `Delivery OTP` → sent to the NGO via email (given to Volunteer at delivery)
+- Generates separate six-digit pickup and delivery OTPs. The pickup code is shared with the donor only after a volunteer accepts; the delivery code is not shared until pickup verification succeeds.
+
+Local email notifications use Django's in-memory backend and are not written to
+the terminal or sent externally. A production SMTP provider is not configured
+by this repository.
 
 ### 🚚 Step 4  –  Volunteer Accepts the Delivery
 
 Volunteers browse open delivery jobs and accept one.
 
 Each job shows:
-- Pickup location (Donor's address)
+- Pickup area (the exact donor address is disclosed only after assignment)
 - Drop-off location (NGO name)
 - Food quantity and expiry time
 
@@ -114,8 +117,9 @@ The **Donor shares the Pickup OTP** with the volunteer.
 The volunteer enters the Pickup OTP in their dashboard:
 - ✅ Correct OTP → Pickup confirmed, status updates to **Picked Up**
 - ❌ Wrong OTP → Error shown, volunteer must try again
+- Pickup OTP expires 24 hours after volunteer assignment; the exact expiry instant is rejected.
 
-At this point, the NGO receives an email notification:
+Only after a successful pickup, the application attempts an email notification:
 *"Food is on the way! Your Delivery OTP: XXXXXX"*
 
 ### 🏁 Step 6  –  Delivery Confirmed (OTP 2)
@@ -126,6 +130,10 @@ The **NGO shares the Delivery OTP** with the volunteer.
 The volunteer enters the Delivery OTP in their dashboard:
 - ✅ Correct OTP → Delivery confirmed, status updates to **Delivered**
 - ❌ Wrong OTP → Error shown
+- Delivery OTP expires 12 hours after successful pickup verification; the exact expiry instant is rejected.
+
+Expired OTPs cannot be reused. No self-service regeneration is provided; contact
+an administrator for an authorized recovery decision.
 
 ### 🎉 Step 7  –  Completion & Impact
 
@@ -137,16 +145,97 @@ Once delivery is confirmed, the system automatically updates:
 | Food Request Status | `Completed` |
 | Donor & Volunteer Trust Score | `+5 Points` |
 | Leaderboard & Transparency Dashboard | Updated With New Delivery |
-| Donor Notification | Email Confirmation Sent |
+| Donor Notification | Email Notification Attempted (delivery depends on configured email backend) |
+
+The public impact page reports delivered posts, monthly completed-delivery
+trends, and delivered food by category. Recorded weight includes only completed
+deliveries for which a donor explicitly entered a weight. Estimated meals use
+that delivered weight at 0.4 kg per estimated meal. Historical records without
+a weight remain unknown; quantity is not converted into kilograms, and
+estimates are not actual meal or serving counts.
+
+## NGO matching and recommendation score
+
+NGOs can save their location, the food categories they accept, the maximum and
+preferred donation quantities, their typical pickup preparation time, and
+whether they are currently accepting requests. These values are stored in the
+private `NGOProfile` record. Existing NGO accounts receive an empty profile
+during migration `0010`; they must complete it before receiving
+recommendations. Quantity preferences use the same count unit as the donation
+quantity and are not interpreted as kilograms.
+
+A donation is eligible only when it is available, unexpired, has a positive
+quantity and valid pickup coordinates, and its category is supported. The NGO
+must be active, email-verified, accepting donations, and have a complete valid
+profile with sufficient capacity. The donation must also be within the
+configured maximum distance, and its expiry must leave enough time for the
+NGO's stated preparation lead time, estimated travel, and pickup buffer.
+Missing or invalid matching data excludes the candidate; it is not treated as
+a successful match.
+
+Eligible candidates receive a transparent score from 0 to 100. Each factor is
+normalized to 0–1, multiplied by its weight, and summed:
+
+| Factor | Default weight | Factor value |
+|---|---:|---|
+| Geographic proximity | 30% | `max(0, 1 - distance_km / maximum_distance_km)` |
+| Category compatibility | 25% | `1` for an accepted category; unsupported categories are excluded |
+| NGO availability and capacity | 20% | `0.5 + 0.5 * (donation_quantity / NGO_capacity)` for eligible NGOs |
+| Expiry urgency | 15% | `clamp(1 - remaining_hours / urgency_window_hours, 0, 1)` |
+| Quantity compatibility | 10% | `max(0, 1 - abs(donation_quantity - preferred_quantity) / preferred_quantity)` |
+
+In formula form:
+
+```text
+score = sum(weight_i * normalized_factor_i)
+```
+
+Default weights sum to 100. They can be overridden with the JSON environment
+variable `NGO_MATCHING_WEIGHTS`; the setting rejects unknown factors, negative
+weights, and totals other than 100. Other validated matching settings are:
+
+| Environment variable | Default | Meaning |
+|---|---:|---|
+| `NGO_MATCHING_MAX_DISTANCE_KM` | `50` | Maximum eligible pickup distance |
+| `NGO_MATCHING_TRAVEL_SPEED_KMH` | `25` | Assumed average speed used only for the pickup-time estimate |
+| `NGO_MATCHING_PICKUP_BUFFER_MINUTES` | `15` | Additional pickup/coordination buffer |
+| `NGO_MATCHING_EXPIRY_URGENCY_HOURS` | `24` | Window used to scale expiry urgency |
+
+For example, to set all five weights explicitly:
+
+```text
+NGO_MATCHING_WEIGHTS={"distance":30,"category":25,"availability_capacity":20,"expiry_urgency":15,"quantity_compatibility":10}
+```
+
+The estimated pickup time is the NGO's saved preparation lead time plus
+straight-line Haversine distance divided by the configured assumed speed, plus
+the pickup buffer. It is not live routing, traffic data, a volunteer
+availability check, or a guaranteed collection time. The application does not
+currently have reliable volunteer availability/location data, so volunteer
+availability is not included in matching.
+
+The NGO dashboard prioritizes eligible donations by soonest expiry, then score
+and distance. When a donor sees suitable NGOs for a post, they are ranked by
+score and then distance. Both dashboards show match explanations based on
+stored profile and donation facts; filters support category, maximum distance,
+quantity, and expiry urgency. Submitting a request does not approve it: the
+donor retains control of approval or rejection.
+
+The matching engine uses the existing Leaflet/OpenStreetMap map without a paid
+map API. Map pins use coordinates rounded to two decimal places. Precise
+pickup details remain restricted by the existing approval and delivery
+workflow; NGO profile coordinates are not included in the public map. The
+recommendation score is a deterministic, explainable rule-based calculation,
+not an AI or machine-learning model.
 
 <img src="https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png" width="100%"/>
 
 ## 🗂️ Project Structure
 
-AhaarBonton follows a **multi-app Django architecture** — functionality is split into four focused apps (`core`, `users`, `food`, `delivery`) instead of one monolithic app, keeping models and services organized by domain.
+AhaarBonton follows a **multi-app Django architecture** — functionality is split across `core`, `users`, `Food`, and `delivery`.
 
 ```
-Ahaar_Bonton/
+Annasetu/
 │
 ├── ahaarbonton/                 # Django project package (config)
 │   ├── __init__.py
@@ -157,9 +246,9 @@ Ahaar_Bonton/
 │
 ├── core/                         # Shared models, views & core logic
 │   ├── admin.py
-│   ├── backends.py
 │   ├── forms.py
 │   ├── models.py
+│   ├── tests.py
 │   ├── urls.py
 │   ├── views.py
 │   ├── migrations/
@@ -171,18 +260,20 @@ Ahaar_Bonton/
 │           └── expire_food.py
 │
 ├── users/                        # Authentication & account app
+│   ├── apps.py
 │   ├── backends.py
 │   ├── forms.py
 │   ├── models.py
-│   └── services/
 │
-├── food/                          # Food listings & donation app
+├── Food/                          # Food listing forms and matching service
+│   ├── apps.py
 │   ├── forms.py
 │   ├── models.py
 │   └── services/
 │       └── matching.py
 │
 ├── delivery/                      # Delivery & logistics app
+│   ├── apps.py
 │   ├── models.py
 │   └── services/
 │       └── notification.py
@@ -193,20 +284,12 @@ Ahaar_Bonton/
 │   ├── transparency.html
 │   ├── leaderboard.html
 │   ├── food_map.html
-│   ├── heatmap.html
-│   ├── offline.html
 │   ├── 403.html
 │   ├── 404.html
 │   ├── auth/
 │   │   ├── login.html
 │   │   ├── register.html
 │   │   ├── profile.html
-│   │   ├── password_reset.html
-│   │   ├── password_reset_done.html
-│   │   ├── password_reset_confirm.html
-│   │   ├── password_reset_complete.html
-│   │   ├── password_reset_email.html
-│   │   └── password_reset_subject.txt
 │   ├── donor/
 │   │   ├── dashboard.html
 │   │   ├── add_food.html
@@ -220,16 +303,8 @@ Ahaar_Bonton/
 │   │   └── dashboard.html
 │   ├── admin_panel/
 │   │   └── dashboard.html
-│   ├── profiles/
-│   │   └── user_profile.html
-│   ├── reports/
-│   │   ├── report_post.html
-│   │   └── report_user.html
-│   └── partials/
-│       └── rating_form.html
 │
 ├── static/
-│   ├── manifest.json
 │   ├── css/
 │   │   └── style.css
 │   ├── js/
@@ -244,6 +319,7 @@ Ahaar_Bonton/
 ├── db.sqlite3
 ├── manage.py
 ├── requirements.txt
+├── .github/workflows/django-checks.yml
 ├── .gitignore
 └── README.md
 ```
@@ -255,8 +331,8 @@ Ahaar_Bonton/
 | Layer | Technology |
 |-------|-----------|
 | Backend Framework | Django 6.0.5 |
-| Language | Python 3.13.0 |
-| Database | SQLite (default) |
+| Language | Python 3.13 (locally verified on 3.13.1) |
+| Database | SQLite (default); optional environment-configured PostgreSQL |
 | Frontend | HTML5, CSS3, JavaScript |
 | Maps | OpenStreetMap + Leaflet.js (Free, no API key) |
 | Image Handling | Pillow |
@@ -269,15 +345,15 @@ Ahaar_Bonton/
 
 ### Prerequisites
 
-- Python 3.10 or higher
+- Python 3.13 (the project runtime; Django 6 requires Python 3.12 or newer)
 - pip
 
 ### Installation
 
 **1. Clone the repository**
 ```bash
-git clone https://github.com/TajkirHossen-14/AhaarBonton.git
-cd Ahaar_Bonton
+git clone https://github.com/Darshashetty/annasetu.git
+cd annasetu
 ```
 
 **2. Create and activate a virtual environment**
@@ -296,26 +372,83 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**4. Apply migrations**
+**4. Configure a local-only development environment**
+
+The default database is SQLite. The debug flag is off by default; enable it
+explicitly for local development. If no local secret is supplied while debug
+mode is on, Django generates an ephemeral key for that process only:
+
+```powershell
+# Windows PowerShell
+$env:DJANGO_DEBUG = "true"
+$env:DJANGO_ALLOWED_HOSTS = "localhost,127.0.0.1"
+```
+
+```bash
+# Linux / macOS
+export DJANGO_DEBUG=true
+export DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+```
+
+Do not use the ephemeral development key in a deployed environment. A
+non-debug environment must supply `DJANGO_SECRET_KEY` and explicit allowed
+hosts through its secret/environment manager. Do not put credentials in this
+repository. In debug mode, email messages are held by Django's in-memory
+backend. Non-debug email uses SMTP only when `EMAIL_HOST`, `EMAIL_PORT`,
+`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, and the TLS/SSL
+choice are explicitly configured. Credentials are never required for local
+checks or tests.
+
+**5. Apply migrations to your local SQLite database**
+
+This command is for a developer's local database only. Do not point it at a
+production or shared database without the operator's separate migration
+approval and backup/release plan.
 ```bash
 python manage.py migrate
 ```
 
-**5. Create a superuser (Optional)**
+**6. Create a superuser (Optional)**
 ```bash
 python manage.py createsuperuser
 ```
 
-**6. Run the development server**
+**7. Run the development server**
 ```bash
 python manage.py runserver
 ```
 
 Now open your browser and visit **http://127.0.0.1:8000** 🎉
 
+New registrations must verify their email before signing in. In local debug
+mode, registration emails are kept in Django's in-memory email backend and a
+one-time development verification link is shown on the login page after
+registration. In a deployed environment, configure SMTP before accepting
+registrations; password-reset links are sent only to verified accounts.
+
+### Optional PostgreSQL configuration
+
+SQLite remains the out-of-the-box local database. To use PostgreSQL, supply
+either a `DATABASE_URL` using the `postgresql://` scheme or the `DB_ENGINE`,
+`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, and
+optional `POSTGRES_PORT` / `POSTGRES_SSLMODE` environment variables. The
+application does not connect to a PostgreSQL service unless that configuration
+is present. SQLite remains the local debug default; non-debug settings refuse
+to start without PostgreSQL configuration. Keep the URL and password in an
+environment/secret manager; never commit them. The local CI workflow and
+default test configuration use SQLite and do not need PostgreSQL credentials.
+
+### Optional email provider configuration
+
+SMTP delivery is not enabled by the Render Blueprint or local checks. An
+operator may set the SMTP environment variables above in the provider's secret
+manager after selecting an email provider. The application does not provide an
+SMS integration; selecting `method="sms"` without a configured provider fails
+explicitly rather than printing or simulating delivery.
+
 ### Android app over USB
 
-The repository includes a Capacitor Android app in [`mobile/`](C:/Users/HP/Desktop/Annasetu/mobile).
+The repository includes a Capacitor Android app in [`mobile/`](mobile/).
 It opens the Django server through the phone's USB connection, so the app can be installed and used
 on a physical Android phone while the development server is running.
 
@@ -338,23 +471,34 @@ The `adb reverse` command is required each time the phone is reconnected. It for
 `http://127.0.0.1:18000` requests to Django's port `8000` on the computer. To install and forward in one step
 after building, use `npm run android:install`.
 
-### Make the app work without USB
+### Render configuration and deployment boundary
 
-The Android app needs an internet-accessible Django server when the USB cable is removed. The
-repository includes [`render.yaml`](C:/Users/HP/Desktop/Annasetu/render.yaml) for a simple Render
-deployment:
+[`render.yaml`](render.yaml) is a configuration reference, not a deployment
+instruction. Automatic deploys are disabled, and the build command does not
+apply migrations. Local CI never deploys or reads provider credentials.
 
-1. Push this repository to GitHub.
-2. Create a new **Web Service** on [Render](https://render.com/) and select the repository.
-3. Render will use `render.yaml` to install dependencies, migrate the database, collect static files,
-   and start Django on its free web-service plan.
-4. Copy the HTTPS URL Render gives you, such as `https://annasetu.onrender.com`.
-5. Replace the URL in [`mobile/capacitor.config.json`](C:/Users/HP/Desktop/Annasetu/mobile/capacitor.config.json)
-   with that HTTPS URL.
-6. Run `npm run android:build` inside `mobile/` and install the new APK.
+Before any real deployment, the service owner must separately choose and
+configure a persistent database, provide the production `DJANGO_SECRET_KEY`
+and allowed hosts through the provider's secret manager, decide a reviewed
+backup/migration/release procedure, and explicitly approve deployment. No
+provider credentials, live database access, production migration, or deployment
+is part of local setup or verification. Do not use ephemeral SQLite storage
+for persistent service data. The application refuses to start with SQLite when
+`DJANGO_DEBUG` is disabled; an operator must provide PostgreSQL configuration
+before an explicitly approved deployment.
 
-The free Render service is suitable for testing. SQLite storage on a free web service is not suitable
-for permanent production data; use a managed PostgreSQL database before a real public launch.
+When deploying behind a trusted reverse proxy, set
+`DJANGO_TRUST_PROXY_SSL_HEADER=true` so Django recognizes the proxy's HTTPS
+forwarding header and does not redirect secure requests in a loop. The Render
+Blueprint enables this only for Render's trusted proxy.
+
+### Local validation
+
+The checked-in GitHub Actions workflow runs Django system checks, the normal
+`python manage.py test` suite, and `python manage.py makemigrations --check --dry-run`
+with an isolated SQLite configuration and disposable test database. It has no
+deploy job and requires no provider secrets. Run the same commands locally
+after setting the development environment above.
 
 <img src="https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png" width="100%"/>
 

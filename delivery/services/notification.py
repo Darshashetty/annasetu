@@ -1,7 +1,13 @@
 from abc import ABC, abstractmethod
+import logging
+import smtplib
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.core.exceptions import ImproperlyConfigured
+
+
+logger = logging.getLogger(__name__)
 
 
 class BaseNotification(ABC):
@@ -16,7 +22,8 @@ class BaseNotification(ABC):
         """Subclasses MUST implement send()."""
 
     def log(self):
-        print(f"[Notification] recipient={self.recipient} subject={self.subject}")
+        # Never put recipient details, OTPs, or message bodies in application logs.
+        logger.info("Email notification sent.")
 
     def get_preview(self):
         return f"{self.subject}: {self.message[:50]}"
@@ -25,33 +32,45 @@ class BaseNotification(ABC):
 class EmailNotification(BaseNotification):
     # OOP: Inheritance + Polymorphism
     def send(self):
+        if (
+            settings.EMAIL_BACKEND.endswith(".smtp.EmailBackend")
+            and not settings.EMAIL_HOST
+        ):
+            logger.warning("Email notification skipped: SMTP is not configured.")
+            return False
         recipient_list = (
             list(self.recipient)
             if isinstance(self.recipient, (list, tuple, set))
             else [self.recipient]
         )
-        send_mail(
-            subject=self.subject,
-            message=self.message,
-            from_email=getattr(
-                settings, "DEFAULT_FROM_EMAIL", "no-reply@ahaarbonton.local"
-            ),
-            recipient_list=recipient_list,
-            fail_silently=False,
-        )
-        self.log()
+        try:
+            sent_count = send_mail(
+                subject=self.subject,
+                message=self.message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=recipient_list,
+                fail_silently=False,
+            )
+        except (OSError, smtplib.SMTPException):
+            logger.warning("Email notification could not be delivered.")
+            return False
+        if sent_count:
+            self.log()
+        return bool(sent_count)
 
 
 class SMSNotification(BaseNotification):
     def send(self):
-        print(f"[SMS] To: {self.recipient} | {self.subject} | {self.message}")
-        self.log()
+        raise ImproperlyConfigured(
+            "SMS delivery is unavailable until an SMS provider is configured."
+        )
 
 
 class SystemNotification(BaseNotification):
     def send(self):
-        print(f"[SYSTEM] To: {self.recipient} | {self.subject} | {self.message}")
-        self.log()
+        raise ImproperlyConfigured(
+            "System notifications are unavailable until a delivery backend is configured."
+        )
 
 
 def notify(recipient, subject, message, method="email"):
@@ -60,10 +79,11 @@ def notify(recipient, subject, message, method="email"):
         "sms": SMSNotification,
         "system": SystemNotification,
     }
-    notification_class = method_map.get(method.lower(), EmailNotification)
+    notification_class = method_map.get(method.lower())
+    if notification_class is None:
+        raise ValueError(f"Unsupported notification method: {method}")
     notifier = notification_class(recipient, subject, message)
-    notifier.send()
-    return notifier
+    return notifier.send()
 
 
 # OOP CONCEPTS IN THIS FILE:

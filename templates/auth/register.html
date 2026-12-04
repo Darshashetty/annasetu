@@ -114,6 +114,7 @@
             <div>
                 <label for="id_profile_pic">Profile Photo <span class="optional">(Optional)</span></label>
                 <input type="file" id="id_profile_pic" name="profile_pic" accept="image/*">
+                <p class="form-hint">Upload a valid image no larger than 5 MB.</p>
                 {% if form.profile_pic.errors %}
                     <p class="location-error">{{ form.profile_pic.errors.0 }}</p>
                 {% endif %}

@@ -41,6 +41,10 @@
             {% endif %}
         </article>
     </div>
+    <div class="request-status-summary" aria-label="NGO request summary">
+        <p><strong>NGO requests:</strong> {{ pending_count }} pending · {{ approved_request_count }} approved · {{ rejected_request_count }} rejected</p>
+        <a href="{% url 'donor_requests' %}" class="btn btn-ghost btn-sm">Review requests (you decide)</a>
+    </div>
 </section>
 
 <section class="container">
@@ -75,6 +79,19 @@
                         </div>
 
                         <p class="food-meta">Quantity: {{ post.quantity }} · Category: {{ post.get_category_display }}</p>
+                        {% if post.status == 'available' and not post.is_expired %}
+                            <p class="food-meta">
+                                Suitable NGOs: <strong>{{ post.suitable_ngo_count }}</strong>
+                            </p>
+                        {% else %}
+                            <p class="food-meta">No longer available for new NGO recommendations.</p>
+                        {% endif %}
+                        <p class="food-meta">
+                            Requests: {{ post.request_count }} total ·
+                            {{ post.pending_requests_count }} pending ·
+                            {{ post.approved_requests_count }} approved ·
+                            {{ post.rejected_requests_count }} rejected
+                        </p>
                         <p class="food-meta">Location: {{ post.location|truncatechars:45 }}</p>
                         <p class="food-meta {% if post.is_expired %}expiry-red{% else %}expiry-green{% endif %}">
                             Expiry: {{ post.expiry_time|date:"d M Y, h:i A" }}
@@ -103,6 +120,17 @@
             <p>Start by adding your first surplus food post.</p>
             <a href="{% url 'add_food' %}" class="btn btn-primary empty-action-btn">+ Add First Post</a>
         </div>
+    {% endif %}
+    {% if post_page.has_other_pages %}
+        <nav class="pagination-nav" aria-label="Your food posts pages">
+            {% if post_page.has_previous %}
+                <a class="btn btn-ghost btn-sm" href="?page={{ post_page.previous_page_number }}">Previous posts</a>
+            {% endif %}
+            <span>Page {{ post_page.number }} of {{ post_page.paginator.num_pages }}</span>
+            {% if post_page.has_next %}
+                <a class="btn btn-ghost btn-sm" href="?page={{ post_page.next_page_number }}">More posts</a>
+            {% endif %}
+        </nav>
     {% endif %}
 </section>
 {% endblock %}

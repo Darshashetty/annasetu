@@ -17,16 +17,16 @@
 
 <section class="container">
     <div class="volunteer-tabs" data-tab-container>
-        <div class="tab-bar">
-            <button type="button" class="tab-btn tab-available-btn active" onclick="switchTab(this)" data-target="#tab-available">
+        <div class="tab-bar" role="tablist" aria-label="Delivery views">
+            <button type="button" class="tab-btn tab-available-btn active" id="tab-available-button" role="tab" aria-selected="true" aria-controls="tab-available" onclick="switchTab(this)" data-target="#tab-available">
                 Available Deliveries <span class="tab-badge">{{ available_count }}</span>
             </button>
-            <button type="button" class="tab-btn tab-mine-btn" onclick="switchTab(this)" data-target="#tab-mine">
+            <button type="button" class="tab-btn tab-mine-btn" id="tab-mine-button" role="tab" aria-selected="false" aria-controls="tab-mine" tabindex="-1" onclick="switchTab(this)" data-target="#tab-mine">
                 My Deliveries <span class="tab-badge">{{ my_count }}</span>
             </button>
         </div>
 
-        <div id="tab-available" class="tab-panel active">
+        <div id="tab-available" class="tab-panel active" role="tabpanel" aria-labelledby="tab-available-button" tabindex="0">
             {% if available_deliveries %}
                 <div class="delivery-grid">
                     {% for delivery in available_deliveries %}
@@ -57,7 +57,7 @@
             {% endif %}
         </div>
 
-        <div class="tab-content tab-panel" id="tab-mine" style="display:none;">
+        <div class="tab-content tab-panel" id="tab-mine" role="tabpanel" aria-labelledby="tab-mine-button" tabindex="0" hidden>
         {% if my_deliveries %}
         <div class="delivery-grid">
         {% for delivery in my_deliveries %}
@@ -128,13 +128,19 @@
                 <p style="font-size:0.82rem;color:var(--amber-800);margin-bottom:10px;">
                     Get the <strong>Pickup OTP</strong> from the Donor and enter it below:
                 </p>
-                <form method="post" action="{% url 'confirm_pickup' delivery.pk %}">
-                    {% csrf_token %}
-                    <div class="otp-input-row">
-                        <input type="text" name="otp" class="otp-input" maxlength="6" minlength="6" placeholder="000000" required>
-                        <button type="submit" class="btn btn-primary">Confirm Pickup</button>
-                    </div>
-                </form>
+                {% if delivery.pickup_otp_is_expired %}
+                    <p class="alert alert-warning" role="status">Pickup OTP expired. The code cannot be reused; contact an administrator.</p>
+                {% else %}
+                    <form method="post" action="{% url 'confirm_pickup' delivery.pk %}">
+                        {% csrf_token %}
+                        <div class="otp-input-row">
+                            <label for="pickup-otp-{{ delivery.pk }}">Pickup OTP (6 digits)</label>
+                            <input id="pickup-otp-{{ delivery.pk }}" type="text" name="otp" class="otp-input" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" minlength="6" placeholder="000000" aria-describedby="pickup-otp-help-{{ delivery.pk }}" required>
+                            <small id="pickup-otp-help-{{ delivery.pk }}">Expires {{ delivery.pickup_otp_expires_at|date:"d M Y, h:i A" }}.</small>
+                            <button type="submit" class="btn btn-primary">Confirm Pickup</button>
+                        </div>
+                    </form>
+                {% endif %}
             </div>
 
             {% else %}
@@ -149,13 +155,19 @@
                 <p style="font-size:0.82rem;color:var(--amber-800);margin-bottom:10px;">
                     Get the <strong>Delivery OTP</strong> from the NGO and enter it below:
                 </p>
-                <form method="post" action="{% url 'confirm_delivery' delivery.pk %}">
-                    {% csrf_token %}
-                    <div class="otp-input-row">
-                        <input type="text" name="otp" class="otp-input" maxlength="6" minlength="6" placeholder="000000" required>
-                        <button type="submit" class="btn btn-primary">Confirm Delivery</button>
-                    </div>
-                </form>
+                {% if delivery.delivery_otp_is_expired %}
+                    <p class="alert alert-warning" role="status">Delivery OTP expired. The code cannot be reused; contact an administrator.</p>
+                {% else %}
+                    <form method="post" action="{% url 'confirm_delivery' delivery.pk %}">
+                        {% csrf_token %}
+                        <div class="otp-input-row">
+                            <label for="delivery-otp-{{ delivery.pk }}">Delivery OTP (6 digits)</label>
+                            <input id="delivery-otp-{{ delivery.pk }}" type="text" name="otp" class="otp-input" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" minlength="6" placeholder="000000" aria-describedby="delivery-otp-help-{{ delivery.pk }}" required>
+                            <small id="delivery-otp-help-{{ delivery.pk }}">Expires {{ delivery.delivery_otp_expires_at|date:"d M Y, h:i A" }}.</small>
+                            <button type="submit" class="btn btn-primary">Confirm Delivery</button>
+                        </div>
+                    </form>
+                {% endif %}
             </div>
             {% endif %}
 

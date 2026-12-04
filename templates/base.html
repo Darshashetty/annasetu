@@ -83,7 +83,10 @@
                             </summary>
                             <div class="user-menu-dropdown" id="userMenuDropdown" role="menu" aria-label="User menu">
                                 <a href="{% url 'profile' %}" class="user-menu-item" role="menuitem">Profile</a>
-                                <a href="{% url 'logout' %}" class="user-menu-item user-menu-item-logout" role="menuitem">Logout</a>
+                                <form method="post" action="{% url 'logout' %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="user-menu-item user-menu-item-logout" role="menuitem">Logout</button>
+                                </form>
                             </div>
                         </details>
                     {% else %}
@@ -194,7 +197,7 @@
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
-                navigator.serviceWorker.register("{% static 'js/service-worker.js' %}").catch(function () {});
+                navigator.serviceWorker.register("{% url 'service_worker' %}", { scope: "/" }).catch(function () {});
             });
         }
     </script>

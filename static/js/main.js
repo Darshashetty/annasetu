@@ -247,20 +247,39 @@
             document;
         scope.querySelectorAll(".tab-btn").forEach(function (tabBtn) {
             tabBtn.classList.remove("active");
+            tabBtn.setAttribute("aria-selected", String(tabBtn === btn));
+            tabBtn.tabIndex = tabBtn === btn ? 0 : -1;
         });
         btn.classList.add("active");
 
         scope.querySelectorAll(".tab-panel").forEach(function (panel) {
             panel.classList.remove("active");
             panel.style.display = "none";
+            panel.hidden = true;
         });
 
         const targetPanel = scope.querySelector(target) || document.querySelector(target);
         if (targetPanel) {
             targetPanel.classList.add("active");
             targetPanel.style.display = "block";
+            targetPanel.hidden = false;
         }
     };
+
+    document.querySelectorAll('[role="tab"]').forEach(function (tab) {
+        tab.addEventListener("keydown", function (event) {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            const tabs = Array.from(
+                tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]')
+            );
+            const currentIndex = tabs.indexOf(tab);
+            const offset = event.key === "ArrowRight" ? 1 : -1;
+            const nextTab = tabs[(currentIndex + offset + tabs.length) % tabs.length];
+            event.preventDefault();
+            window.switchTab(nextTab);
+            nextTab.focus();
+        });
+    });
 
     window.filterPosts = function (type, btn) {
         const cards = document.querySelectorAll(".ngo-food-card");

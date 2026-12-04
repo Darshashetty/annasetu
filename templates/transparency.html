@@ -12,7 +12,7 @@
         {% with completed=completed_deliveries %}
         <div class="counter-grid">
             <article class="counter-item">
-                <small>Delivered Meals</small>
+                <small>Delivered Posts</small>
                 <strong data-target="{{ stats.delivered }}">0</strong>
             </article>
             <article class="counter-item">
@@ -23,6 +23,25 @@
                 <small>Total Users</small>
                 <strong data-target="{{ total_users }}">0</strong>
             </article>
+            {% if recorded_weight_kg %}
+            <article class="counter-item">
+                <small>Recorded Delivered Weight</small>
+                <strong>{{ recorded_weight_kg|floatformat:"-2" }} kg</strong>
+                <small>Completed deliveries with recorded weight</small>
+            </article>
+            <article class="counter-item">
+                <small>Estimated Meals Distributed</small>
+                <strong>{{ estimated_meals|floatformat:"-3" }}</strong>
+                <small>Estimate at 0.4 kg per meal</small>
+            </article>
+            {% else %}
+            <article class="counter-item">
+                <small>Recorded Delivered Weight</small>
+                <strong>Not recorded yet</strong>
+                <small>No completed delivery has a recorded weight</small>
+                <small>No historical weight is inferred</small>
+            </article>
+            {% endif %}
         </div>
         {% endwith %}
     </div>
@@ -39,12 +58,81 @@
             <p>{{ stats.available }}</p>
         </article>
         <article class="impact-card">
+            <h3>Active Donors</h3>
+            <p>{{ donor_count }}</p>
+        </article>
+        <article class="impact-card">
             <h3>NGOs Registered</h3>
             <p>{{ ngo_count }}</p>
         </article>
         <article class="impact-card">
-            <h3>Volunteers Active</h3>
+            <h3>Active Volunteers</h3>
             <p>{{ volunteer_count }}</p>
+        </article>
+    </div>
+</section>
+
+<section class="container impact-analytics">
+    <div class="admin-middle-row">
+        <article class="card">
+            <h2>Monthly Deliveries (Last 12 Months)</h2>
+            <div class="table-responsive">
+                <table class="requests-table admin-mobile-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Month</th>
+                            <th scope="col">Completed Deliveries</th>
+                            <th scope="col">Recorded Weight</th>
+                            <th scope="col">Estimated Meals</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for month in monthly_delivery_trends %}
+                        <tr>
+                            <td data-label="Month">{{ month.month|date:"M Y" }}</td>
+                            <td data-label="Completed Deliveries">{{ month.delivery_count }}</td>
+                            <td data-label="Recorded Weight">
+                                {% if month.recorded_weight_kg %}{{ month.recorded_weight_kg|floatformat:"-2" }} kg{% else %}Not recorded{% endif %}
+                            </td>
+                            <td data-label="Estimated Meals">
+                                {% if month.estimated_meals %}{{ month.estimated_meals|floatformat:"-2" }} estimated{% else %}Not available{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4">No completed deliveries in the last 12 months.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="form-hint">Meal totals use only recorded weights, at 0.4 kg per estimated meal.</p>
+        </article>
+
+        <article class="card">
+            <h2>Delivered Food by Category</h2>
+            <div class="table-responsive">
+                <table class="requests-table admin-mobile-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Category</th>
+                            <th scope="col">Delivered Posts</th>
+                            <th scope="col">Recorded Weight</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for category in category_statistics %}
+                        <tr>
+                            <td data-label="Category">{{ category.label }}</td>
+                            <td data-label="Delivered Posts">{{ category.delivered_posts }}</td>
+                            <td data-label="Recorded Weight">
+                                {% if category.recorded_weight_kg %}{{ category.recorded_weight_kg|floatformat:"-2" }} kg{% else %}Not recorded{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3">No completed deliveries to report.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </article>
     </div>
 </section>

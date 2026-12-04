@@ -4,6 +4,7 @@ asttokens==3.0.1
 colorama==0.4.6
 decorator==5.2.1
 Django==6.0.5
+psycopg[binary]>=3.2,<4
 gunicorn==23.0.0
 executing==2.2.1
 jedi==0.19.2

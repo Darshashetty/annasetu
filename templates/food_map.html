@@ -7,8 +7,12 @@
 <section class="container">
     <header class="page-header">
         <div>
-            <h2>Food Map</h2>
-            <p>Explore approximate pickup areas. Exact directions are shared after a donor approves an NGO request.</p>
+            <h2>{% if recommended_only %}Recommended Donation Map{% else %}Food Map{% endif %}</h2>
+            {% if recommended_only %}
+                <p>Approximate pickup areas for your current matches. Exact pickup details remain restricted until donor approval.</p>
+            {% else %}
+                <p>Explore approximate pickup areas. Exact directions are shared after a donor approves an NGO request.</p>
+            {% endif %}
         </div>
         <a href="{% url 'home' %}" class="btn btn-ghost btn-sm">Back</a>
     </header>
@@ -67,7 +71,13 @@
 
     <div id="mapEmptyState" class="empty-state card {% if posts %}hidden{% endif %}" role="status" aria-live="polite">
         <h4 id="mapEmptyTitle">No mapped donations yet</h4>
-        <p id="mapEmptyMessage">Donors can add a pickup location when creating or editing a food post. Check back soon.</p>
+        <p id="mapEmptyMessage">
+            {% if recommended_only %}
+                Recommendations require a valid pickup location and a complete matching profile.
+            {% else %}
+                Donors can add a pickup location when creating or editing a food post. Check back soon.
+            {% endif %}
+        </p>
         <button type="button" class="btn btn-ghost btn-sm hidden" id="clearMapFilters">Clear filters</button>
     </div>
 </section>
@@ -107,6 +117,7 @@
     var emptyMessage = document.getElementById('mapEmptyMessage');
     var clearFiltersButton = document.getElementById('clearMapFilters');
     var mappedCount = document.getElementById('mappedCount');
+    var recommendedOnly = {{ recommended_only|yesno:"true,false" }};
     var markers = [];
     var userLocation = null;
 
@@ -141,8 +152,12 @@
 
         emptyState.classList.remove('hidden');
         if (posts.length === 0) {
-            emptyTitle.textContent = 'No mapped donations yet';
-            emptyMessage.textContent = 'Donors can add a pickup location when creating or editing a food post. Check back soon.';
+            emptyTitle.textContent = recommendedOnly ?
+                'No recommended donations with valid mapped locations' :
+                'No mapped donations yet';
+            emptyMessage.textContent = recommendedOnly ?
+                'Recommendations require a valid pickup location and a complete matching profile.' :
+                'Donors can add a pickup location when creating or editing a food post. Check back soon.';
             clearFiltersButton.classList.add('hidden');
         } else {
             emptyTitle.textContent = 'No donations match these filters';

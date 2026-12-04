@@ -88,19 +88,24 @@
                         {{ req.requested_at|date:"M d, Y" }}
                     </td>
                     <td data-label="Pickup OTP">
-                        {% if req.delivery %}
+                        {% if req.delivery and req.delivery.volunteer_assigned_at %}
+                        {% if req.delivery.pickup_otp_is_expired %}
+                            <span class="badge badge-rejected">Expired — contact an administrator</span>
+                        {% else %}
                         <div>
                             <p style="font-size:0.75rem;
                                        color:var(--muted);
                                        margin-bottom:4px;">
-                                Give to volunteer:
+                                Share with the assigned volunteer before
+                                {{ req.delivery.pickup_otp_expires_at|date:"d M Y, h:i A" }}:
                             </p>
                             <span class="otp-box">
                                 {{ req.delivery.pickup_otp }}
                             </span>
                         </div>
+                        {% endif %}
                         {% else %}
-                            —
+                            <span>Shown after a volunteer accepts.</span>
                         {% endif %}
                     </td>
                     <td data-label="Pickup">

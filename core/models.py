@@ -1,15 +1,20 @@
-import random
+import secrets
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
+from django.db.models import F, Q
 from django.utils import timezone
+
+from .validators import validate_image_upload_size
 
 
 def generate_otp():
-    return str(random.randint(100000, 999999))
+    return f"{secrets.randbelow(900000) + 100000:06d}"
 
 
 class CustomUserManager(BaseUserManager):
@@ -52,7 +57,13 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     phone_number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     full_name = models.CharField(max_length=255)
     role = models.CharField(max_length=20, choices=RoleChoices.choices)
-    profile_pic = models.ImageField(upload_to="profiles/", null=True, blank=True)
+    profile_pic = models.ImageField(
+        upload_to="profiles/",
+        null=True,
+        blank=True,
+        validators=[validate_image_upload_size],
+    )
+    email_verified = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
@@ -106,6 +117,159 @@ class DonorProfile(models.Model):
         if self.trust_score >= 50:
             return "Average"
         return "Needs Improvement"
+
+
+class NGOProfile(models.Model):
+    user = models.OneToOneField(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="ngo_profile",
+    )
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
+    supported_categories = models.JSONField(default=list, blank=True)
+    max_quantity_per_donation = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+    preferred_quantity_per_donation = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+    pickup_lead_time_minutes = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(1440)],
+    )
+    accepting_donations = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["accepting_donations", "max_quantity_per_donation"],
+                name="ngo_accepting_capacity_idx",
+            )
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(latitude__isnull=True, longitude__isnull=True)
+                    | Q(latitude__isnull=False, longitude__isnull=False)
+                ),
+                name="ngo_profile_coordinates_paired",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(latitude__isnull=True)
+                    | Q(latitude__gte=-90, latitude__lte=90)
+                ),
+                name="ngo_profile_latitude_range",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(longitude__isnull=True)
+                    | Q(longitude__gte=-180, longitude__lte=180)
+                ),
+                name="ngo_profile_longitude_range",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(max_quantity_per_donation__isnull=True)
+                    | Q(max_quantity_per_donation__gt=0)
+                ),
+                name="ngo_profile_capacity_positive",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(preferred_quantity_per_donation__isnull=True)
+                    | Q(preferred_quantity_per_donation__gt=0)
+                ),
+                name="ngo_profile_preferred_qty_positive",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(preferred_quantity_per_donation__isnull=True)
+                    | Q(max_quantity_per_donation__isnull=True)
+                    | Q(preferred_quantity_per_donation__lte=F("max_quantity_per_donation"))
+                ),
+                name="ngo_profile_preferred_within_capacity",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(pickup_lead_time_minutes__isnull=True)
+                    | Q(
+                        pickup_lead_time_minutes__gte=1,
+                        pickup_lead_time_minutes__lte=1440,
+                    )
+                ),
+                name="ngo_profile_lead_time_range",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if (self.latitude is None) != (self.longitude is None):
+            errors["longitude"] = "Enter both coordinates or leave both blank."
+
+        valid_categories = {value for value, _ in FoodPost.CategoryChoices.choices}
+        if not isinstance(self.supported_categories, list) or any(
+            category not in valid_categories
+            for category in self.supported_categories
+        ):
+            errors["supported_categories"] = "Choose valid food categories."
+
+        if self.accepting_donations:
+            if not self.supported_categories:
+                errors["supported_categories"] = (
+                    "Select at least one category before accepting donations."
+                )
+            if self.latitude is None or self.longitude is None:
+                errors["latitude"] = (
+                    "Add your location before accepting donation recommendations."
+                )
+            if self.max_quantity_per_donation is None:
+                errors["max_quantity_per_donation"] = (
+                    "Add your maximum quantity before accepting donations."
+                )
+            if self.preferred_quantity_per_donation is None:
+                errors["preferred_quantity_per_donation"] = (
+                    "Add your preferred quantity before accepting donations."
+                )
+            if self.pickup_lead_time_minutes is None:
+                errors["pickup_lead_time_minutes"] = (
+                    "Add a typical pickup lead time before accepting donations."
+                )
+
+        if (
+            self.preferred_quantity_per_donation is not None
+            and self.max_quantity_per_donation is not None
+            and self.preferred_quantity_per_donation > self.max_quantity_per_donation
+        ):
+            errors["preferred_quantity_per_donation"] = (
+                "Preferred quantity cannot exceed maximum capacity."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"NGOProfile<{self.user.email}>"
 
 
 class VolunteerProfile(models.Model):
@@ -162,8 +326,19 @@ class FoodPost(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField()
     quantity = models.PositiveIntegerField()
+    weight_kg = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="Optional recorded donation weight in kilograms.",
+    )
     category = models.CharField(max_length=20, choices=CategoryChoices.choices)
-    image = models.ImageField(upload_to="food_posts/")
+    image = models.ImageField(
+        upload_to="food_posts/",
+        validators=[validate_image_upload_size],
+    )
     location = models.CharField(max_length=255)
     latitude = models.DecimalField(
         max_digits=9,
@@ -187,6 +362,19 @@ class FoodPost(models.Model):
 
     class Meta:
         ordering = ["expiry_time"]
+        indexes = [
+            models.Index(fields=["status", "expiry_time"], name="food_status_expiry_idx"),
+            models.Index(
+                fields=["status", "category", "expiry_time"],
+                name="food_status_category_idx",
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(weight_kg__isnull=True) | Q(weight_kg__gt=0),
+                name="foodpost_weight_kg_positive_or_null",
+            )
+        ]
 
     def __str__(self):
         return f"{self.title} ({self.get_status_display()})"
@@ -239,24 +427,55 @@ class FoodRequest(models.Model):
 
     class Meta:
         unique_together = ("ngo", "food_post")
+        indexes = [
+            models.Index(
+                fields=["food_post", "status"],
+                name="foodreq_post_status_idx",
+            )
+        ]
 
     def __str__(self):
         return f"FoodRequest<{self.ngo.email} -> {self.food_post.title}>"
 
+    @transaction.atomic
     def approve(self):
-        self.status = 'approved'
-        self.food_post.mark_claimed()
-        self.save()
-        delivery, created = Delivery.objects.get_or_create(
-            food_request=self,
+        locked_request = (
+            FoodRequest.objects.select_for_update()
+            .select_related("food_post")
+            .get(pk=self.pk)
+        )
+        post = FoodPost.objects.select_for_update().get(
+            pk=locked_request.food_post_id
+        )
+        if locked_request.status != self.StatusChoices.PENDING:
+            raise ValidationError("Only a pending request can be approved.")
+        now = timezone.now()
+        if post.status != FoodPost.StatusChoices.AVAILABLE or post.expiry_time <= now:
+            raise ValidationError("Only an available, unexpired post can be approved.")
+
+        claimed = FoodPost.objects.filter(
+            pk=post.pk,
+            status=FoodPost.StatusChoices.AVAILABLE,
+            expiry_time__gt=now,
+        ).update(status=FoodPost.StatusChoices.CLAIMED)
+        if claimed != 1:
+            raise ValidationError("This food post is no longer available.")
+
+        locked_request.status = self.StatusChoices.APPROVED
+        locked_request.save(update_fields=["status"])
+        delivery, _ = Delivery.objects.get_or_create(
+            food_request=locked_request,
             defaults={
-                'pickup_otp':   generate_otp(),
-                'delivery_otp': generate_otp(),
+                "pickup_otp": generate_otp(),
+                "delivery_otp": generate_otp(),
             }
         )
+        self.refresh_from_db()
         return delivery
 
     def reject(self):
+        if self.status != self.StatusChoices.PENDING:
+            raise ValidationError("Only a pending request can be rejected.")
         self.status = self.StatusChoices.REJECTED
         self.save(update_fields=["status"])
 
@@ -286,6 +505,9 @@ class Delivery(models.Model):
         default=StatusChoices.PENDING,
     )
 
+    # OTP validity begins when a volunteer accepts the delivery, not approval.
+    volunteer_assigned_at = models.DateTimeField(null=True, blank=True)
+
     # Donor gives this OTP to Volunteer at pickup
     pickup_otp       = models.CharField(max_length=6, default=generate_otp)
     pickup_confirmed = models.BooleanField(default=False)
@@ -302,35 +524,120 @@ class Delivery(models.Model):
     created_at   = models.DateTimeField(auto_now_add=True)
 
     # OOP: Encapsulation - pickup logic inside class
-    def confirm_pickup(self, entered_otp):
-        if self.pickup_otp == entered_otp:
-            self.pickup_confirmed = True
-            self.status           = 'picked_up'
-            self.picked_up_at     = timezone.now()
-            self.save()
-            return True
-        return False
+    @property
+    def pickup_otp_expires_at(self):
+        if self.volunteer_assigned_at is None:
+            return None
+        return self.volunteer_assigned_at + timedelta(hours=24)
+
+    @property
+    def delivery_otp_expires_at(self):
+        if self.picked_up_at is None:
+            return None
+        return self.picked_up_at + timedelta(hours=12)
+
+    def pickup_otp_is_expired(self, at=None):
+        expires_at = self.pickup_otp_expires_at
+        return expires_at is None or (at or timezone.now()) >= expires_at
+
+    def delivery_otp_is_expired(self, at=None):
+        expires_at = self.delivery_otp_expires_at
+        return expires_at is None or (at or timezone.now()) >= expires_at
+
+    @transaction.atomic
+    def assign_to_volunteer(self, volunteer, assigned_at=None):
+        if volunteer.role != CustomUser.RoleChoices.VOLUNTEER:
+            raise ValidationError("Only a volunteer can accept a delivery.")
+        delivery = (
+            Delivery.objects.select_for_update()
+            .select_related("food_request__food_post")
+            .get(pk=self.pk)
+        )
+        if (
+            delivery.volunteer_id is not None
+            or delivery.is_confirmed
+            or delivery.pickup_confirmed
+            or delivery.status != self.StatusChoices.PENDING
+        ):
+            raise ValidationError("This delivery is no longer available.")
+        post = delivery.food_request.food_post
+        if post.is_expired() or post.status != FoodPost.StatusChoices.CLAIMED:
+            raise ValidationError("This delivery is no longer available.")
+
+        delivery.volunteer = volunteer
+        delivery.volunteer_assigned_at = assigned_at or timezone.now()
+        delivery.save(update_fields=["volunteer", "volunteer_assigned_at"])
+        self.refresh_from_db()
+        return self
+
+    @transaction.atomic
+    def confirm_pickup(self, entered_otp, at=None):
+        delivery = Delivery.objects.select_for_update().get(pk=self.pk)
+        now = at or timezone.now()
+        if (
+            delivery.volunteer_id is None
+            or delivery.volunteer_assigned_at is None
+            or delivery.pickup_confirmed
+            or delivery.is_confirmed
+            or delivery.status != self.StatusChoices.PENDING
+        ):
+            return "invalid_transition"
+        if delivery.pickup_otp_is_expired(now):
+            return "expired_otp"
+        if not secrets.compare_digest(str(delivery.pickup_otp), str(entered_otp)):
+            return "wrong_otp"
+
+        delivery.pickup_confirmed = True
+        delivery.status = self.StatusChoices.PICKED_UP
+        delivery.picked_up_at = now
+        delivery.save(
+            update_fields=["pickup_confirmed", "status", "picked_up_at"]
+        )
+        self.refresh_from_db()
+        return "success"
 
     # OOP: Encapsulation - delivery logic inside class
-    def confirm_delivery(self, entered_otp):
-        if not self.pickup_confirmed:
-            return 'pickup_first'
-        if self.delivery_otp == entered_otp:
-            self.delivery_confirmed          = True
-            self.is_confirmed                = True
-            self.status                      = 'delivered'
-            self.delivered_at                = timezone.now()
-            self.food_request.status         = 'completed'
-            self.food_request.food_post.mark_delivered()
-            self.food_request.save()
-            self.save()
-            return 'success'
-        return 'wrong_otp'
+    @transaction.atomic
+    def confirm_delivery(self, entered_otp, at=None):
+        delivery = (
+            Delivery.objects.select_for_update()
+            .select_related("food_request__food_post")
+            .get(pk=self.pk)
+        )
+        if not delivery.pickup_confirmed:
+            return "pickup_first"
+        if (
+            delivery.volunteer_id is None
+            or delivery.delivery_confirmed
+            or delivery.is_confirmed
+            or delivery.status != self.StatusChoices.PICKED_UP
+        ):
+            return "invalid_transition"
+        now = at or timezone.now()
+        if delivery.delivery_otp_is_expired(now):
+            return "expired_otp"
+        if not secrets.compare_digest(str(delivery.delivery_otp), str(entered_otp)):
+            return "wrong_otp"
 
-    def mark_picked_up(self):
-        self.status       = 'picked_up'
-        self.picked_up_at = timezone.now()
-        self.save()
+        delivery.delivery_confirmed = True
+        delivery.is_confirmed = True
+        delivery.status = self.StatusChoices.DELIVERED
+        delivery.delivered_at = now
+        food_request = delivery.food_request
+        food_request.status = FoodRequest.StatusChoices.COMPLETED
+        food_request.food_post.status = FoodPost.StatusChoices.DELIVERED
+        food_request.food_post.save(update_fields=["status"])
+        food_request.save(update_fields=["status"])
+        delivery.save(
+            update_fields=[
+                "delivery_confirmed",
+                "is_confirmed",
+                "status",
+                "delivered_at",
+            ]
+        )
+        self.refresh_from_db()
+        return "success"
 
     @property
     def otp(self):

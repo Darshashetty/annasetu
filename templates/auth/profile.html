@@ -53,6 +53,7 @@
             <div>
                 <label for="id_profile_pic">Profile Photo <span class="optional">(Optional)</span></label>
                 <input type="file" id="id_profile_pic" name="profile_pic" accept="image/*">
+                <p class="form-hint">Upload a valid image no larger than 5 MB.</p>
                 {% if form.profile_pic.errors %}
                     <p class="location-error">{{ form.profile_pic.errors.0 }}</p>
                 {% endif %}
@@ -71,6 +72,113 @@
 
             <button type="submit" class="btn btn-primary btn-lg btn-full">Save Changes</button>
         </form>
+
+        {% if ngo_profile_form %}
+            <section class="ngo-matching-profile" aria-labelledby="ngo-matching-heading">
+                <header class="auth-header">
+                    <h2 id="ngo-matching-heading">NGO Matching Profile</h2>
+                    <p>
+                        These private details are used to calculate donation matches.
+                        Your exact location is not displayed on the public food map.
+                    </p>
+                </header>
+                <form method="post" action="{% url 'profile' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="ngo_matching">
+
+                    <div class="form-row">
+                        <div>
+                            <label for="{{ ngo_profile_form.latitude.id_for_label }}">NGO latitude</label>
+                            {{ ngo_profile_form.latitude }}
+                            {% if ngo_profile_form.latitude.errors %}<p class="location-error">{{ ngo_profile_form.latitude.errors.0 }}</p>{% endif %}
+                        </div>
+                        <div>
+                            <label for="{{ ngo_profile_form.longitude.id_for_label }}">NGO longitude</label>
+                            {{ ngo_profile_form.longitude }}
+                            {% if ngo_profile_form.longitude.errors %}<p class="location-error">{{ ngo_profile_form.longitude.errors.0 }}</p>{% endif %}
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" id="useNgoLocation">
+                        Use this device's location
+                    </button>
+                    <p id="ngoLocationStatus" class="map-filter-status" role="status" aria-live="polite">
+                        Location is used privately for matching and is not sent to a map provider.
+                    </p>
+
+                    <fieldset class="ngo-category-preferences">
+                        <legend>{{ ngo_profile_form.supported_categories.label }}</legend>
+                        {{ ngo_profile_form.supported_categories }}
+                        {% if ngo_profile_form.supported_categories.errors %}<p class="location-error">{{ ngo_profile_form.supported_categories.errors.0 }}</p>{% endif %}
+                    </fieldset>
+                    <div class="form-row">
+                        <div>
+                            <label for="{{ ngo_profile_form.max_quantity_per_donation.id_for_label }}">
+                                {{ ngo_profile_form.max_quantity_per_donation.label }}
+                            </label>
+                            {{ ngo_profile_form.max_quantity_per_donation }}
+                            <p class="form-hint">{{ ngo_profile_form.max_quantity_per_donation.help_text }}</p>
+                            {% if ngo_profile_form.max_quantity_per_donation.errors %}<p class="location-error">{{ ngo_profile_form.max_quantity_per_donation.errors.0 }}</p>{% endif %}
+                        </div>
+                        <div>
+                            <label for="{{ ngo_profile_form.preferred_quantity_per_donation.id_for_label }}">
+                                {{ ngo_profile_form.preferred_quantity_per_donation.label }}
+                            </label>
+                            {{ ngo_profile_form.preferred_quantity_per_donation }}
+                            <p class="form-hint">{{ ngo_profile_form.preferred_quantity_per_donation.help_text }}</p>
+                            {% if ngo_profile_form.preferred_quantity_per_donation.errors %}<p class="location-error">{{ ngo_profile_form.preferred_quantity_per_donation.errors.0 }}</p>{% endif %}
+                        </div>
+                    </div>
+                    <div>
+                        <label for="{{ ngo_profile_form.pickup_lead_time_minutes.id_for_label }}">
+                            {{ ngo_profile_form.pickup_lead_time_minutes.label }}
+                        </label>
+                        {{ ngo_profile_form.pickup_lead_time_minutes }}
+                        <p class="form-hint">{{ ngo_profile_form.pickup_lead_time_minutes.help_text }}</p>
+                        {% if ngo_profile_form.pickup_lead_time_minutes.errors %}<p class="location-error">{{ ngo_profile_form.pickup_lead_time_minutes.errors.0 }}</p>{% endif %}
+                    </div>
+                    <label class="profile-remove" for="{{ ngo_profile_form.accepting_donations.id_for_label }}">
+                        {{ ngo_profile_form.accepting_donations }}
+                        {{ ngo_profile_form.accepting_donations.label }}
+                    </label>
+                    {% if ngo_profile_form.non_field_errors %}
+                        <p class="location-error">{{ ngo_profile_form.non_field_errors.0 }}</p>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary btn-lg btn-full">
+                        Save NGO Matching Profile
+                    </button>
+                </form>
+            </section>
+            <script>
+                (function () {
+                    var button = document.getElementById('useNgoLocation');
+                    var status = document.getElementById('ngoLocationStatus');
+                    if (!button || !status) return;
+                    button.addEventListener('click', function () {
+                        if (!navigator.geolocation) {
+                            status.textContent = 'Location is not supported by this browser.';
+                            return;
+                        }
+                        button.disabled = true;
+                        status.textContent = 'Requesting location permission...';
+                        navigator.geolocation.getCurrentPosition(function (position) {
+                            document.getElementById('id_latitude').value =
+                                position.coords.latitude.toFixed(6);
+                            document.getElementById('id_longitude').value =
+                                position.coords.longitude.toFixed(6);
+                            status.textContent = 'Location added to the form. Save the profile to apply it.';
+                            button.disabled = false;
+                        }, function () {
+                            status.textContent = 'Could not get your location. You can enter coordinates manually.';
+                            button.disabled = false;
+                        }, {
+                            enableHighAccuracy: false,
+                            timeout: 10000,
+                            maximumAge: 60000
+                        });
+                    });
+                })();
+            </script>
+        {% endif %}
     </div>
 </section>
 {% endblock %}

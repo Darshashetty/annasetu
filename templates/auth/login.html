@@ -56,8 +56,16 @@
                 {% endif %}
             </div>
 
+            <p><a href="{% url 'password_reset' %}" class="auth-link">Forgot password?</a></p>
             <button type="submit" class="btn btn-primary btn-lg btn-full">Login</button>
         </form>
+
+        {% if development_verification_url %}
+            <div class="alert alert-info" role="status">
+                Local development verification:
+                <a href="{{ development_verification_url }}">verify your email</a>
+            </div>
+        {% endif %}
 
         <footer class="auth-footer">
             <p>New here? <a href="{% url 'register' %}" class="auth-link">Create an account</a></p>

@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ten gated, locally verifiable Django modernization phases for Annasetu; provider/live-data work is explicitly deferred.",
+  "tasks": [
+    {
+      "type": "transform",
+      "id": "001-enforce-role-access-controls",
+      "phase": 1,
+      "description": "Enforce role ownership on protected pages and state-changing operations.",
+      "requirements": "Verify donors can only manage their own posts/requests, NGOs can request food, volunteers can accept and confirm only assigned deliveries, and admins alone can expire food. Reject repeat/unauthorized state transitions. Preserve public map privacy and existing user work.",
+      "executionBoundary": "LOCAL-SAFE: app code and synthetic tests. DEFERRED: production access-control policy changes beyond current role model.",
+      "dependencies": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "002-enforce-lifecycle-and-matching",
+      "phase": 2,
+      "description": "Prevent expired, duplicate, or stale donation workflow transitions.",
+      "requirements": "Exclude expired posts from matching and volunteer assignment; validate pending/available status before approval; make related state writes atomic; handle duplicate actions without creating extra deliveries or changing a completed workflow.",
+      "executionBoundary": "LOCAL-SAFE: app code and disposable SQLite test data.",
+      "dependencies": ["001-enforce-role-access-controls"],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "003-expire-and-protect-delivery-otps",
+      "phase": 3,
+      "description": "Anchor one-use pickup and delivery OTPs to their lifecycle events.",
+      "requirements": "Pickup OTP is valid only before assigned_at + 24 hours; delivery OTP is valid only before picked_up_at + 12 hours. Reject at the exact boundary and after expiry, reject repeated use and unauthorized volunteer attempts, and never reactivate expired codes. Add nullable anchor schema only as needed and test each timing anchor.",
+      "executionBoundary": "LOCAL-SAFE: source, local migration creation, and disposable SQLite tests. DEFERRED: production migration and any OTP recovery/regeneration policy.",
+      "dependencies": ["002-enforce-lifecycle-and-matching"],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "004-preserve-recorded-weight-analytics",
+      "phase": 4,
+      "description": "Keep donation count separate from recorded kilograms and estimated meals.",
+      "requirements": "Retain item/serving quantity semantics. Sum only explicit non-null recorded kilograms, divide by 0.4 kg per estimated meal without inventing rounding, label estimates, and keep delivered-post counts separately named. Unknown historic records remain null and excluded.",
+      "executionBoundary": "LOCAL-SAFE: forms, UI, aggregation and tests. DEFERRED: changing the estimate rate or backfilling history.",
+      "dependencies": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "security",
+      "id": "005-bound-notifications-and-secrets",
+      "phase": 5,
+      "description": "Avoid exposing notification content and keep provider delivery explicitly configured.",
+      "requirements": "Do not log OTPs, message bodies, or recipient PII. Do not send delivery OTP before successful pickup. Use explicit email backend configuration and make unavailable SMS/provider delivery clear rather than simulating success.",
+      "executionBoundary": "LOCAL-SAFE: notification code and tests. DEFERRED: SMTP/SMS provider credentials, external delivery validation, and provider policy.",
+      "dependencies": ["003-expire-and-protect-delivery-otps"],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "006-improve-responsive-accessible-workflows",
+      "phase": 6,
+      "description": "Improve keyboard, assistive-technology, and small-screen use of delivery workflows.",
+      "requirements": "Give OTP inputs explicit labels/input hints, expose tab semantics and status/expiry feedback, preserve responsive layouts, and avoid removing map filters, approximate coordinates, privacy states, or empty states.",
+      "executionBoundary": "LOCAL-SAFE: templates, static assets and template tests. DEFERRED: full external assistive-technology/user testing.",
+      "dependencies": ["003-expire-and-protect-delivery-otps"],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "security",
+      "id": "007-configure-safe-local-and-postgres-settings",
+      "phase": 7,
+      "description": "Keep local SQLite defaults and parse optional PostgreSQL/provider settings from the environment.",
+      "requirements": "Require an operator secret when DEBUG is disabled, use safe host defaults, retain SQLite locally, support PostgreSQL DATABASE_URL or explicit environment fields without connecting during parsing, and keep credentials out of tracked files and logs.",
+      "executionBoundary": "LOCAL-SAFE: configuration and synthetic tests. DEFERRED: actual provider credentials and any remote database access.",
+      "dependencies": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "008-keep-ci-and-render-operator-gated",
+      "phase": 8,
+      "description": "Make local CI repeatable and deployment/migration actions opt-in.",
+      "requirements": "CI uses SQLite and runs Django checks, migration dry-run and tests without secrets/provider actions. Render build/start does not apply migrations and automatic deployment remains disabled. PostgreSQL URL and external provider variables remain operator-supplied.",
+      "executionBoundary": "LOCAL-SAFE: workflow/Blueprint edits and local inspection. DEFERRED: provisioning, provider API calls, deployment, and live migrations.",
+      "dependencies": ["007-configure-safe-local-and-postgres-settings"],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "validation",
+      "id": "009-verify-focused-regressions-and-migration-state",
+      "phase": 9,
+      "description": "Run test discovery, focused suites, Django checks, and disposable SQLite migration-state validation.",
+      "requirements": "Run checks and tests for role authorization, lifecycle/matching, OTP expiry boundaries/anchors/one-use, map privacy/filter/empty state, analytics unknown/empty/known weights, notification safety, and configuration. Run test migrations only on Django's disposable SQLite test database and makemigrations --check --dry-run without applying live migrations. Include static/template validation.",
+      "executionBoundary": "LOCAL-SAFE: temporary SQLite path and test runner only. DEFERRED: any production/shared database command.",
+      "dependencies": [
+        "001-enforce-role-access-controls",
+        "002-enforce-lifecycle-and-matching",
+        "003-expire-and-protect-delivery-otps",
+        "004-preserve-recorded-weight-analytics",
+        "005-bound-notifications-and-secrets",
+        "006-improve-responsive-accessible-workflows",
+        "007-configure-safe-local-and-postgres-settings",
+        "008-keep-ci-and-render-operator-gated"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "documentation",
+      "id": "010-document-operator-boundaries-and-handoff",
+      "phase": 10,
+      "description": "Document local operation, data/OTP semantics, provider configuration, and deferred production steps.",
+      "requirements": "Document local Python/Django/SQLite setup; optional environment-based PostgreSQL/SMTP setup; count vs recorded-weight estimate semantics; OTP lifetimes and recovery boundary; explicit operator-controlled production credentials, migrations, backups, and deploy. Report phases as complete only with evidence.",
+      "executionBoundary": "LOCAL-SAFE: docs. DEFERRED: production procedures requiring owner/provider decisions.",
+      "dependencies": ["009-verify-focused-regressions-and-migration-state"],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    }
+  ],
+  "metadata": {
+    "planName": "django-conservative-modernization",
+    "projectName": "AhaarBonton",
+    "language": "python",
+    "createdAt": "2026-12-04T17:29:10+05:30",
+    "updatedAt": "2026-12-04T19:00:42+05:30",
+    "version": "3.0"
+  }
+}

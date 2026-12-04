@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Verify Email - Annasetu{% endblock %}
+
+{% block content %}
+<section class="auth-wrapper">
+    <div class="auth-card">
+        <header class="auth-header">
+            <h1>Verify your email</h1>
+            <p>Confirm {{ email }} to activate your Annasetu account.</p>
+        </header>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary btn-lg btn-full">Verify email</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

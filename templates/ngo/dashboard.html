@@ -6,20 +6,140 @@
 <section class="container">
     <div class="welcome-banner">
         <h2>Welcome, {{ user.full_name }}!</h2>
-        <p>Browse urgent food posts and send requests to donors.</p>
+        <p>Browse suitable donations and send requests for donor approval.</p>
         <div class="banner-actions">
+            <a href="{% url 'profile' %}" class="btn btn-ghost btn-sm">Matching Profile</a>
             <a href="{% url 'ngo_my_requests' %}" class="btn btn-ghost btn-sm">📋 My Requests</a>
         </div>
     </div>
 </section>
 
 <section class="container">
+    <header class="section-header matching-section-header">
+        <div>
+            <h3>Recommended Donations</h3>
+            <p>Ranked by expiry urgency, then matching score. Scores use your saved NGO profile.</p>
+        </div>
+        <a href="{{ recommendation_map_url }}" class="btn btn-ghost btn-sm">
+            View approximate areas on map
+        </a>
+    </header>
+
+    {% if not matching_profile_ready %}
+        <div class="alert alert-warning" role="status">
+            <div class="alert-text">
+                Recommendations need complete, current NGO data:
+                <ul>
+                    {% for error in matching_profile_errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+                <a href="{% url 'profile' %}">Update your NGO matching profile</a>
+            </div>
+        </div>
+    {% endif %}
+
+    <form method="get" class="matching-filter-panel card" aria-label="Filter recommended donations">
+        <div>
+            <label for="{{ recommendation_filter_form.category.id_for_label }}">Food category</label>
+            {{ recommendation_filter_form.category }}
+            {% if recommendation_filter_form.category.errors %}<p class="location-error">{{ recommendation_filter_form.category.errors.0 }}</p>{% endif %}
+        </div>
+        <div>
+            <label for="{{ recommendation_filter_form.max_distance_km.id_for_label }}">Maximum distance (km)</label>
+            {{ recommendation_filter_form.max_distance_km }}
+            {% if recommendation_filter_form.max_distance_km.errors %}<p class="location-error">{{ recommendation_filter_form.max_distance_km.errors.0 }}</p>{% endif %}
+        </div>
+        <div>
+            <label for="{{ recommendation_filter_form.quantity_min.id_for_label }}">Minimum quantity</label>
+            {{ recommendation_filter_form.quantity_min }}
+            {% if recommendation_filter_form.quantity_min.errors %}<p class="location-error">{{ recommendation_filter_form.quantity_min.errors.0 }}</p>{% endif %}
+        </div>
+        <div>
+            <label for="{{ recommendation_filter_form.quantity_max.id_for_label }}">Maximum quantity</label>
+            {{ recommendation_filter_form.quantity_max }}
+            {% if recommendation_filter_form.quantity_max.errors %}<p class="location-error">{{ recommendation_filter_form.quantity_max.errors.0 }}</p>{% endif %}
+        </div>
+        <div>
+            <label for="{{ recommendation_filter_form.expiry_within_hours.id_for_label }}">Expiry urgency</label>
+            {{ recommendation_filter_form.expiry_within_hours }}
+            {% if recommendation_filter_form.expiry_within_hours.errors %}<p class="location-error">{{ recommendation_filter_form.expiry_within_hours.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="matching-filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+            <a href="{% url 'ngo_dashboard' %}" class="btn btn-ghost btn-sm">Clear</a>
+        </div>
+    </form>
+
+    <p class="map-filter-help">
+        Distances are calculated privately from saved coordinates. The map uses approximate pickup areas;
+        exact pickup details remain restricted by the existing approval workflow.
+    </p>
+
+    {% if recommendations %}
+        <div class="ngo-grid recommendation-grid">
+            {% for recommendation in recommendations %}
+                {% with post=recommendation.food_post %}
+                    <article class="ngo-food-card recommendation-card">
+                        <div class="food-media">
+                            <span class="category-badge">{{ post.get_category_display }}</span>
+                            {% if post.image %}
+                                <img src="{{ post.image.url }}" alt="{{ post.title }}">
+                            {% else %}
+                                <div class="food-placeholder" aria-hidden="true">🍱</div>
+                            {% endif %}
+                        </div>
+                        <div class="food-card-body recommendation-card-body">
+                            <div class="recommendation-title-row">
+                                <h4>{{ post.title }}</h4>
+                                <span class="match-score">{{ recommendation.matching_score|floatformat:1 }} / 100</span>
+                            </div>
+                            <p class="food-meta">
+                                {{ post.get_category_display }} · Quantity {{ post.quantity }}
+                            </p>
+                            <p class="food-meta">
+                                {{ recommendation.distance_km|floatformat:1 }} km away ·
+                                estimated pickup {{ recommendation.estimated_pickup_minutes|floatformat:0 }} min
+                            </p>
+                            <p class="food-meta expiry-countdown" data-expiry="{{ post.expiry_time|date:'c' }}">
+                                Expires {{ post.expiry_time|date:"d M, h:i A" }} · {{ post.time_remaining }} remaining
+                            </p>
+                            <p class="match-explanation">{{ recommendation.match_explanation }}</p>
+                            <a href="{% url 'request_food' post.pk %}" class="btn btn-primary btn-sm">
+                                Request Donation
+                            </a>
+                        </div>
+                    </article>
+                {% endwith %}
+            {% endfor %}
+        </div>
+        {% if recommendation_page.has_other_pages %}
+            <nav class="pagination-nav" aria-label="Recommended donations pages">
+                {% if recommendation_page.has_previous %}
+                    <a class="btn btn-ghost btn-sm" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}recommendation_page={{ recommendation_page.previous_page_number }}">Previous recommendations</a>
+                {% endif %}
+                <span>Page {{ recommendation_page.number }} of {{ recommendation_page.paginator.num_pages }}</span>
+                {% if recommendation_page.has_next %}
+                    <a class="btn btn-ghost btn-sm" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}recommendation_page={{ recommendation_page.next_page_number }}">More recommendations</a>
+                {% endif %}
+            </nav>
+        {% endif %}
+    {% elif matching_profile_ready %}
+        <div class="empty-state card" role="status">
+            <h4>No suitable donations right now</h4>
+            <p>Matches require supported categories, enough capacity, valid locations, pickup time before expiry, and current availability.</p>
+        </div>
+    {% endif %}
+
     {% if expiring_count > 0 %}
         <div class="alert alert-warning">
             <span class="alert-icon">⚠️</span>
             <span class="alert-text">{{ expiring_count }} item(s) expiring within 6 hours</span>
         </div>
     {% endif %}
+
+    <header class="section-header">
+        <h3>Other Available Donations</h3>
+        <p>These listings are not currently in your recommendations; you can still review them.</p>
+    </header>
 
     <div class="filter-bar">
         <button type="button" class="filter-btn active" onclick="filterPosts('all', this)">All</button>
@@ -75,9 +195,20 @@
         </div>
     {% else %}
         <div class="empty-state card">
-            <h4>No food posts available</h4>
-            <p>Check again soon for new donor posts.</p>
+            <h4>No other food posts to browse</h4>
+            <p>Check the recommendations above or come back when new donations are posted.</p>
         </div>
+    {% endif %}
+    {% if other_posts_page.has_other_pages %}
+        <nav class="pagination-nav" aria-label="Other available donations pages">
+            {% if other_posts_page.has_previous %}
+                <a class="btn btn-ghost btn-sm" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}other_page={{ other_posts_page.previous_page_number }}">Previous listings</a>
+            {% endif %}
+            <span>Page {{ other_posts_page.number }} of {{ other_posts_page.paginator.num_pages }}</span>
+            {% if other_posts_page.has_next %}
+                <a class="btn btn-ghost btn-sm" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}other_page={{ other_posts_page.next_page_number }}">More listings</a>
+            {% endif %}
+        </nav>
     {% endif %}
 </section>
 {% endblock %}
