@@ -41,6 +41,7 @@
             lat: {{ post.latitude }},
             lng: {{ post.longitude }},
             title: "{{ post.title|escapejs }}",
+            location: "{{ post.location|escapejs }}",
             donor: "{{ post.donor.full_name|escapejs }}",
             qty: {{ post.quantity }},
             category: "{{ post.get_category_display|escapejs }}"
@@ -51,7 +52,26 @@
     posts.forEach(function (p) {
         if (!p.lat || !p.lng) return;
         var marker = L.marker([p.lat, p.lng]).addTo(map);
-        marker.bindPopup('<strong>' + p.title + '</strong><br>Qty: ' + p.qty + ' &middot; ' + p.category + '<br>Donor: ' + p.donor);
+        var popup = document.createElement('div');
+        var title = document.createElement('strong');
+        title.textContent = p.title;
+        popup.appendChild(title);
+        popup.appendChild(document.createElement('br'));
+        popup.appendChild(document.createTextNode('Pickup: ' + p.location));
+        popup.appendChild(document.createElement('br'));
+        popup.appendChild(document.createTextNode('Qty: ' + p.qty + ' | ' + p.category));
+        popup.appendChild(document.createElement('br'));
+        popup.appendChild(document.createTextNode('Donor: ' + p.donor));
+        popup.appendChild(document.createElement('br'));
+
+        var directions = document.createElement('a');
+        directions.href = 'https://www.google.com/maps/dir/?api=1&destination=' +
+            encodeURIComponent(p.lat + ',' + p.lng);
+        directions.target = '_blank';
+        directions.rel = 'noopener noreferrer';
+        directions.textContent = 'Get directions';
+        popup.appendChild(directions);
+        marker.bindPopup(popup);
     });
 
     if (posts.length) {
