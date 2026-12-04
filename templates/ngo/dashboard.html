@@ -49,13 +49,13 @@
                     <div class="food-card-body" style="display:flex; flex-direction:column;">
                         <h4>{{ post.title }}</h4>
                         <p class="food-meta">Qty: {{ post.quantity }} · {{ post.get_category_display }}</p>
-                        <p class="food-meta">📍 {{ post.location|truncatechars:45 }}</p>
+                        <p class="food-meta">Exact pickup details are shared if the donor approves your request.</p>
                         <p class="food-card-desc">{{ post.description|truncatechars:110 }}</p>
 
                         <div class="expiry-countdown" data-expiry="{{ post.expiry_time|date:'c' }}">
                             {{ post.time_remaining }}
                         </div>
-                        <p class="donor-tag">👤 {{ post.donor.full_name }}</p>
+                        <p class="donor-tag">Donor details shared after approval</p>
 
                         <div class="food-card-actions">
                             {% if post.pk in requested_post_ids %}

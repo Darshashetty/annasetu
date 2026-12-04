@@ -62,8 +62,21 @@ def food_map_view(request):
         status=FoodPost.StatusChoices.AVAILABLE,
         latitude__isnull=False,
         longitude__isnull=False,
-    ).select_related("donor")
-    return render(request, "food_map.html", {"posts": posts})
+        expiry_time__gt=timezone.now(),
+    ).only("title", "latitude", "longitude", "quantity", "category", "expiry_time")
+    map_posts = [
+        {
+            "latitude": round(float(post.latitude), 2),
+            "longitude": round(float(post.longitude), 2),
+            "title": post.title,
+            "quantity": post.quantity,
+            "category": post.category,
+            "category_label": post.get_category_display(),
+            "expires_at": post.expiry_time.isoformat(),
+        }
+        for post in posts
+    ]
+    return render(request, "food_map.html", {"posts": map_posts})
 
 
 def leaderboard_view(request):

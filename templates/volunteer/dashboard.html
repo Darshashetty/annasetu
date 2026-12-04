@@ -37,9 +37,9 @@
                             </div>
                             <div class="delivery-detail-list">
                                 <div class="detail-row"><strong>Quantity:</strong><span>{{ delivery.food_request.food_post.quantity }}</span></div>
-                                <div class="detail-row"><strong>Pickup:</strong><span>{{ delivery.food_request.food_post.location|truncatechars:40 }}</span></div>
+                                <div class="detail-row"><strong>Pickup:</strong><span>Exact location shared after you accept.</span></div>
                                 <div class="detail-row"><strong>Deliver To:</strong><span>{{ delivery.food_request.ngo.full_name }}</span></div>
-                                <div class="detail-row"><strong>Donor:</strong><span>{{ delivery.food_request.food_post.donor.full_name }}</span></div>
+                                <div class="detail-row"><strong>Donor:</strong><span>Details shared after you accept.</span></div>
                                 <div class="detail-row"><strong>Expires:</strong><span style="color:var(--amber-700); font-weight:700;">{{ delivery.food_request.food_post.expiry_time|date:"d M Y, h:i A" }}</span></div>
                             </div>
                             <form method="post" action="{% url 'accept_delivery' delivery.pk %}">
@@ -77,7 +77,13 @@
             <div class="delivery-detail-list">
                 <div class="delivery-detail-row">
                     <span class="detail-label">Pickup From</span>
-                    <span>{{ delivery.food_request.food_post.location }}</span>
+                    <span>
+                        {{ delivery.food_request.food_post.location }}
+                        {% if delivery.food_request.food_post.has_map %}
+                            <br>
+                            <a href="https://www.google.com/maps/dir/?api=1&amp;destination={{ delivery.food_request.food_post.latitude }},{{ delivery.food_request.food_post.longitude }}" target="_blank" rel="noopener noreferrer">Get directions</a>
+                        {% endif %}
+                    </span>
                 </div>
                 <div class="delivery-detail-row">
                     <span class="detail-label">Deliver To</span>

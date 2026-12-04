@@ -35,11 +35,24 @@
                         </div>
                     </td>
                     <td data-label="Donor" style="font-size:0.875rem;">
-                        {{ req.food_post.donor.full_name }}
+                        {% if req.status == 'approved' or req.status == 'completed' %}
+                            {{ req.food_post.donor.full_name }}
+                        {% else %}
+                            Shared after approval
+                        {% endif %}
                     </td>
                     <td data-label="Location" style="font-size:0.82rem;
                                color:var(--muted);">
-                        {{ req.food_post.location|truncatechars:35 }}
+                        {% if req.status == 'approved' %}
+                            <div>{{ req.food_post.location }}</div>
+                            {% if req.food_post.has_map %}
+                                <a href="https://www.google.com/maps/dir/?api=1&amp;destination={{ req.food_post.latitude }},{{ req.food_post.longitude }}" target="_blank" rel="noopener noreferrer">Get directions</a>
+                            {% endif %}
+                        {% elif req.status == 'pending' %}
+                            Shared after donor approval
+                        {% else %}
+                            Not available
+                        {% endif %}
                     </td>
                     <td data-label="Requested" style="font-size:0.82rem;
                                color:var(--muted);">

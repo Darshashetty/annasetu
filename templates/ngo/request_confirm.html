@@ -24,12 +24,9 @@
             <div class="detail-list">
                 <div class="detail-row"><strong>Quantity:</strong><span>{{ post.quantity }}</span></div>
                 <div class="detail-row"><strong>Category:</strong><span>{{ post.get_category_display }}</span></div>
-                <div class="detail-row"><strong>Location:</strong><span>{{ post.location }}</span></div>
-                {% if post.has_map %}
-                    <div class="detail-row"><strong>Map:</strong><a href="https://www.google.com/maps?q={{ post.latitude }},{{ post.longitude }}" target="_blank" rel="noopener">Open Location</a></div>
-                {% endif %}
+                <div class="detail-row"><strong>Pickup details:</strong><span>Exact address and directions are shared if the donor approves your request.</span></div>
                 <div class="detail-row"><strong>Expires:</strong><span style="color:var(--amber-700); font-weight:700;">{{ post.expiry_time|date:"d M Y, h:i A" }}</span></div>
-                <div class="detail-row"><strong>Posted By:</strong><span>{{ post.donor.full_name }}</span></div>
+                <div class="detail-row"><strong>Donor:</strong><span>Details shared after approval.</span></div>
             </div>
         </article>
 

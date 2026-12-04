@@ -1296,6 +1296,52 @@ textarea:focus {
     flex-wrap: wrap;
 }
 
+.map-filter-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    align-items: end;
+    gap: 14px;
+    margin: 16px 0;
+    padding: 16px;
+}
+
+.map-filter-control {
+    min-width: 0;
+}
+
+.map-filter-control label {
+    margin-bottom: 6px;
+}
+
+.map-filter-control select {
+    min-height: 44px;
+}
+
+.map-distance-controls {
+    display: grid;
+    gap: 8px;
+}
+
+.map-distance-controls .btn {
+    justify-content: center;
+    min-height: 44px;
+}
+
+.map-filter-status,
+.map-filter-help {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--muted);
+}
+
+.map-filter-status {
+    font-size: 0.88rem;
+}
+
+.map-filter-help {
+    font-size: 0.78rem;
+}
+
 .filter-btn {
     border: 1px solid var(--border-md);
     border-radius: var(--radius-full);
