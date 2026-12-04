@@ -347,7 +347,7 @@ deployment:
 1. Push this repository to GitHub.
 2. Create a new **Web Service** on [Render](https://render.com/) and select the repository.
 3. Render will use `render.yaml` to install dependencies, migrate the database, collect static files,
-   and start Django.
+   and start Django on its free web-service plan.
 4. Copy the HTTPS URL Render gives you, such as `https://annasetu.onrender.com`.
 5. Replace the URL in [`mobile/capacitor.config.json`](C:/Users/HP/Desktop/Annasetu/mobile/capacitor.config.json)
    with that HTTPS URL.

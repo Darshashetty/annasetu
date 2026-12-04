@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="Annasetu is a surplus food redistribution platform connecting donors, NGOs, and volunteers in Karnataka, India to reduce food waste.">
 <meta name="theme-color" content="#1A7A4A">
 <meta name="mobile-web-app-capable" content="yes">
@@ -139,6 +139,44 @@
 
         {% block content %}{% endblock %}
     </main>
+
+    <nav class="mobile-tabbar" aria-label="Mobile navigation">
+        {% if request.user.is_authenticated %}
+            <a class="mobile-tab" href="{% url 'home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+                <span>Home</span>
+            </a>
+            <a class="mobile-tab" href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'donor_dashboard' or request.resolver_match.url_name == 'ngo_dashboard' or request.resolver_match.url_name == 'volunteer_dashboard' or request.resolver_match.url_name == 'admin_dashboard' %} aria-current="page"{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
+                <span>Dashboard</span>
+            </a>
+            <a class="mobile-tab" href="{% url 'food_map' %}"{% if request.resolver_match.url_name == 'food_map' %} aria-current="page"{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15m6-12v15"/></svg>
+                <span>Map</span>
+            </a>
+            <a class="mobile-tab" href="{% url 'profile' %}"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                <span>Profile</span>
+            </a>
+        {% else %}
+            <a class="mobile-tab" href="{% url 'home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+                <span>Home</span>
+            </a>
+            <a class="mobile-tab" href="{% url 'food_map' %}"{% if request.resolver_match.url_name == 'food_map' %} aria-current="page"{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15m6-12v15"/></svg>
+                <span>Map</span>
+            </a>
+            <a class="mobile-tab" href="{% url 'transparency' %}"{% if request.resolver_match.url_name == 'transparency' %} aria-current="page"{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>
+                <span>Impact</span>
+            </a>
+            <a class="mobile-tab" href="{% url 'login' %}"{% if request.resolver_match.url_name == 'login' %} aria-current="page"{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                <span>Login</span>
+            </a>
+        {% endif %}
+    </nav>
 
     <footer class="site-footer">
         <div class="footer-inner">

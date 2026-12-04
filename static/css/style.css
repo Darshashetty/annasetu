@@ -3107,3 +3107,91 @@ textarea:focus {
     border-top: 1px solid rgba(139, 148, 158, 0.22);
     color: #c9d1d9;
 }
+
+.mobile-tabbar {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .site-nav {
+        padding-top: env(safe-area-inset-top);
+    }
+
+    .main-content {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+
+    .mobile-tabbar {
+        position: fixed;
+        z-index: 60;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--border);
+        background: var(--bg-surface-elevated);
+        box-shadow: 0 -6px 20px rgba(17, 24, 39, 0.08);
+    }
+
+    .mobile-tab {
+        min-width: 0;
+        min-height: 48px;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 2px;
+        border-radius: 12px;
+        color: var(--text-muted);
+        font-family: var(--font-head);
+        font-size: 0.68rem;
+        font-weight: 600;
+        line-height: 1.2;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .mobile-tab svg {
+        width: 21px;
+        height: 21px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+    }
+
+    .mobile-tab[aria-current="page"] {
+        background: var(--green-50);
+        color: var(--green-800);
+    }
+
+    [data-theme="dark"] .mobile-tab[aria-current="page"] {
+        background: rgba(34, 160, 96, 0.18);
+        color: var(--green-400);
+    }
+
+    .site-footer {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+
+    .btn,
+    .nav-toggle,
+    input,
+    select,
+    textarea {
+        min-height: 44px;
+    }
+
+    input,
+    select,
+    textarea {
+        font-size: 16px;
+    }
+}
+
+@supports (height: 100dvh) {
+    body {
+        min-height: 100dvh;
+    }
+}
